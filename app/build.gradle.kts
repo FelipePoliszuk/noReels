@@ -10,11 +10,11 @@ val commits = runCatching {
 }.getOrDefault(1)
 
 android {
-    namespace = "io.github.felipepoliszuk.sinreels"
+    namespace = "io.github.felipepoliszuk.noreels"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.felipepoliszuk.sinreels"
+        applicationId = "io.github.felipepoliszuk.noreels"
         minSdk = 30
         targetSdk = 36
         versionCode = commits

@@ -2,7 +2,7 @@ name: APK de Android
 
 # En cada pull request corre los tests y arma el APK, para ver que nada se rompió antes de
 # mergear. En cada push a main hace lo mismo y además publica un release con el APK, que se
-# baja desde la página del repo, en "Releases", como sin-reels.apk.
+# baja desde la página del repo, en "Releases", como noReels.apk.
 on:
   pull_request:
   push:
@@ -56,12 +56,12 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Renombrar el APK
-        run: mv app/build/outputs/apk/release/app-release.apk sin-reels.apk
+        run: mv app/build/outputs/apk/release/app-release.apk noReels.apk
 
       # Se sube el APK suelto, sin zip, para poder bajarlo e instalarlo directo desde el teléfono.
       - uses: actions/upload-artifact@v7
         with:
-          path: sin-reels.apk
+          path: noReels.apk
           archive: false
           retention-days: 30
 
@@ -72,4 +72,4 @@ jobs:
         run: |
           version="0.$(git rev-list --count HEAD)"
           git log -1 --format=%B > notas.txt
-          gh release create "v$version" sin-reels.apk --target "$GITHUB_SHA" --title "Sin Reels $version" --notes-file notas.txt
+          gh release create "v$version" noReels.apk --target "$GITHUB_SHA" --title "noReels $version" --notes-file notas.txt

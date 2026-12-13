@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.app.Activity
 import android.content.ComponentName
@@ -94,7 +94,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         val on = isServiceOn()
-        status.text = if (on) "Activado." else "Desactivado. Activalo en Accesibilidad > Apps descargadas > Sin Reels."
+        status.text = if (on) "Activado." else "Desactivado. Activalo en Accesibilidad > Apps descargadas > noReels."
         button.text = if (on) "Ajustes de accesibilidad" else "Activar"
     }
 
