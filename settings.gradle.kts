@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "sin-reels"
+rootProject.name = "noReels"
 include(":app")

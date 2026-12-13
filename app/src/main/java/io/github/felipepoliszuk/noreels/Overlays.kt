@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.content.Context
 import android.graphics.Canvas
@@ -57,7 +57,7 @@ class Overlays(private val context: Context) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
             windowAnimations = 0
-            title = "SinReels ${cover.key}"
+            title = "noReels ${cover.key}"
         }
         runCatching { windowManager.addView(view, params) }
             .onSuccess { shown[cover.key] = Shown(view, params, cover) }

@@ -1,4 +1,4 @@
-# Sin Reels
+# noReels
 
 App de Android que saca los Reels de Instagram. Funciona como servicio de accesibilidad: lee lo que muestra Instagram y dibuja encima, sin modificar la app.
 
@@ -22,9 +22,9 @@ La app no tiene permiso de internet: lo que ve en pantalla no sale del teléfono
 
 ## Instalar
 
-Cada versión está en la sección Releases del repo, como `sin-reels.apk`. Bajalo desde el teléfono e instalalo; si ya tenés la app, se instala encima y mantiene los ajustes.
+Cada versión está en la sección Releases del repo, como `noReels.apk`. Bajalo desde el teléfono e instalalo; si ya tenés la app, se instala encima y mantiene los ajustes.
 
-La primera vez, activá el servicio en Ajustes > Accesibilidad > Apps descargadas > Sin Reels.
+La primera vez, activá el servicio en Ajustes > Accesibilidad > Apps descargadas > noReels.
 
 ## Compilar
 
@@ -71,8 +71,8 @@ Guardá una copia de ese archivo. Si se pierde, la próxima versión no se va a 
 Instagram puede cambiar los nombres de sus vistas, y entonces algo deja de funcionar. La versión de depuración (`./gradlew assembleDebug`) trae una herramienta que vuelca la pantalla actual al log, para encontrar los nombres nuevos:
 
 ```bash
-adb shell am broadcast -a io.github.felipepoliszuk.sinreels.DUMP -p io.github.felipepoliszuk.sinreels
-adb logcat -d -s SinReelsDump:I -v raw
+adb shell am broadcast -a io.github.felipepoliszuk.noreels.DUMP -p io.github.felipepoliszuk.noreels
+adb logcat -d -s noReelsDump:I -v raw
 ```
 
 Los nombres se cambian en `Rules.kt`.

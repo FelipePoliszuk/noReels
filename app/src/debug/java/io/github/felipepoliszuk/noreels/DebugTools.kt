@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
@@ -12,12 +12,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 
 /**
  * Solo en la versión de prueba. Con
- * adb shell am broadcast -a io.github.felipepoliszuk.sinreels.DUMP -p io.github.felipepoliszuk.sinreels
- * escribe en logcat (etiqueta SinReelsDump) cómo está armada la pantalla, tal como la ve el servicio.
+ * adb shell am broadcast -a io.github.felipepoliszuk.noreels.DUMP -p io.github.felipepoliszuk.noreels
+ * escribe en logcat (etiqueta noReelsDump) cómo está armada la pantalla, tal como la ve el servicio.
  */
 object DebugTools {
-    private const val ACTION = "io.github.felipepoliszuk.sinreels.DUMP"
-    private const val TAG = "SinReelsDump"
+    private const val ACTION = "io.github.felipepoliszuk.noreels.DUMP"
+    private const val TAG = "noReelsDump"
     private var receiver: BroadcastReceiver? = null
     private var owner: AccessibilityService? = null
 
@@ -30,9 +30,9 @@ object DebugTools {
         owner = service
     }
 
-    /** Para seguir en logcat (etiqueta SinReelsBar) qué pasa con la barra redibujada. */
+    /** Para seguir en logcat (etiqueta noReelsBar) qué pasa con la barra redibujada. */
     fun log(message: String) {
-        Log.i("SinReelsBar", message)
+        Log.i("noReelsBar", message)
     }
 
     fun detach() {

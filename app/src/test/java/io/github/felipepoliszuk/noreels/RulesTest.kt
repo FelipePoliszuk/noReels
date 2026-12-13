@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

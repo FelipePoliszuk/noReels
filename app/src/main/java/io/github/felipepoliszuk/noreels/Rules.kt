@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
@@ -42,7 +42,7 @@ private data class Palette(val page: Int, val bar: Int)
 object Rules {
     const val INSTAGRAM = "com.instagram.android"
 
-    private const val NO_REELS = "Sin reels"
+    private const val NO_REELS = "noReels"
 
     /** El hueco que tapa la pestaña de Reels hasta que la barra redibujada está lista. */
     const val REELS_TAB_COVER = "tab"

@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration

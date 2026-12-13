@@ -1,4 +1,4 @@
-package io.github.felipepoliszuk.sinreels
+package io.github.felipepoliszuk.noreels
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
@@ -346,7 +346,7 @@ class TabBar(
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
             windowAnimations = 0
-            title = "SinReels bar"
+            title = "noReels bar"
         }
         runCatching { windowManager.addView(newView, newParams) }.onSuccess {
             view = newView
