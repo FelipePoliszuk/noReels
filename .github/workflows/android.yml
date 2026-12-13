@@ -1,0 +1,75 @@
+name: APK de Android
+
+# En cada pull request corre los tests y arma el APK, para ver que nada se rompió antes de
+# mergear. En cada push a main hace lo mismo y además publica un release con el APK, que se
+# baja desde la página del repo, en "Releases", como sin-reels.apk.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Toda la historia: la versión del APK es la cantidad de commits.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # La misma clave que firma el APK instalado en el teléfono, para que el nuevo se instale
+      # encima. Sin el secreto el APK se arma igual, pero firmado con otra clave.
+      - name: Clave de firma
+        id: clave
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::Falta el secreto ANDROID_KEYSTORE: el APK no se va a poder instalar encima del actual."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            mkdir -p ~/.android
+            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tests
+        run: ./gradlew test --no-daemon
+
+      - name: Compilar
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Renombrar el APK
+        run: mv app/build/outputs/apk/release/app-release.apk sin-reels.apk
+
+      # Se sube el APK suelto, sin zip, para poder bajarlo e instalarlo directo desde el teléfono.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: sin-reels.apk
+          archive: false
+          retention-days: 30
+
+      - name: Publicar el release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.clave.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="0.$(git rev-list --count HEAD)"
+          git log -1 --format=%B > notas.txt
+          gh release create "v$version" sin-reels.apk --target "$GITHUB_SHA" --title "Sin Reels $version" --notes-file notas.txt
