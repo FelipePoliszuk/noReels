@@ -20,18 +20,41 @@ La app no tiene permiso de internet: lo que ve en pantalla no sale del teléfono
 - Android 11 o más nuevo.
 - La barra redibujada necesita Android 14. En versiones anteriores, en lugar de la pestaña de Reels queda un hueco.
 
-## Compilar e instalar
+## Instalar
+
+Cada versión está en la sección Releases del repo, como `sin-reels.apk`. Bajalo desde el teléfono e instalalo; si ya tenés la app, se instala encima y mantiene los ajustes.
+
+La primera vez, activá el servicio en Ajustes > Accesibilidad > Apps descargadas > Sin Reels.
+
+## Compilar
 
 Hace falta el JDK 17 y el SDK de Android con la plataforma 36. Si el SDK no está en la ruta por defecto, indicala en `local.properties` con `sdk.dir=...`.
 
 ```bash
+./gradlew test
 ./gradlew assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-La versión final se firma con la clave de depuración, que alcanza para instalarla en tu propio teléfono.
+El número de versión es la cantidad de commits, así cada APK nuevo se instala encima del anterior.
 
-Después, activá el servicio en Ajustes > Accesibilidad > Apps descargadas > Sin Reels.
+## Cómo se trabaja
+
+1. Cada cambio se hace en una rama y se sube con un pull request a `main`.
+2. GitHub corre los tests y arma el APK en el pull request. Si algo falla, se ve ahí antes de mergear.
+3. Al mergear a `main`, GitHub publica un release nuevo con el APK.
+
+Todo eso está en `.github/workflows/android.yml`.
+
+## Clave de firma
+
+Android solo instala una versión nueva encima de la anterior si las dos están firmadas con la misma clave. La app se firma con la clave de depuración de la computadora donde se armó (`~/.android/debug.keystore`), y GitHub usa la misma, guardada en el secreto `ANDROID_KEYSTORE`:
+
+```bash
+base64 -w0 ~/.android/debug.keystore | gh secret set ANDROID_KEYSTORE
+```
+
+Guardá una copia de ese archivo. Si se pierde, la próxima versión no se va a poder instalar encima: hay que desinstalar la app y volver a activarla.
 
 ## Cómo está armado
 
@@ -39,7 +62,9 @@ Después, activá el servicio en Ajustes > Accesibilidad > Apps descargadas > Si
 - `Rules.kt`: qué tapar en cada pantalla. Acá están los nombres de las vistas de Instagram.
 - `TabBar.kt`: la barra de abajo redibujada.
 - `Overlays.kt`: las ventanas que tapan partes de la pantalla.
+- `Layout.kt`: las cuentas de la barra, separadas de Android para poder probarlas.
 - `MainActivity.kt` y `Prefs.kt`: la pantalla de ajustes.
+- `app/src/test`: los tests.
 
 ## Cuando Instagram se actualiza
 

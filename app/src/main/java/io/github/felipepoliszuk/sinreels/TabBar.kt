@@ -21,7 +21,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /** Una pestaña de la barra de abajo. [look] cambia cuando cambia su ícono, por ejemplo con un aviso. */
 data class Tab(val id: String, val rect: Rect, val selected: Boolean, val look: String) {
@@ -43,19 +42,14 @@ data class Bar(val pill: Rect, val tabs: List<Tab>, val hidden: String, val nigh
     fun state(): List<Any> = geometry() + tabs.map { it.key }
 
     /** Dónde va cada pestaña visible en la barra redibujada: centros repartidos parejos. */
-    fun slotCenters(): List<Float> {
-        val left = tabs.minOf { it.rect.left } - pill.left
-        val slot = (tabs.maxOf { it.rect.right } - pill.left - left) / shown.size.toFloat()
-        return shown.indices.map { left + slot * (it + 0.5f) }
-    }
+    fun slotCenters(): List<Float> =
+        Layout.slotCenters(tabs.minOf { it.rect.left } - pill.left, tabs.maxOf { it.rect.right } - pill.left, shown.size)
 
     /** La pestaña que queda en el lugar [x] de la barra redibujada, contado desde su borde izquierdo. */
     fun tabAt(x: Float): Tab? {
         val shown = shown
         if (shown.isEmpty()) return null
-        val left = tabs.minOf { it.rect.left }
-        val slot = (tabs.maxOf { it.rect.right } - left) / shown.size.toFloat()
-        return shown[((x + pill.left - left) / slot).toInt().coerceIn(0, shown.size - 1)]
+        return shown[Layout.slotAt(x + pill.left, tabs.minOf { it.rect.left }, tabs.maxOf { it.rect.right }, shown.size)]
     }
 }
 
@@ -290,7 +284,7 @@ class TabBar(
         val blank = gaps.firstOrNull() ?: return null
         val color = crop.getPixel(blank, h / 2)
         val probes = gaps.map { it to h / 2 } + listOf(blank to h / 4, blank to h * 3 / 4)
-        if (probes.any { (x, y) -> !similar(crop.getPixel(x, y), color) }) {
+        if (probes.any { (x, y) -> !Layout.similarColor(crop.getPixel(x, y), color, TOLERANCE) }) {
             DebugTools.log("imagen a mitad de una animación, descartada")
             return null
         }
@@ -324,11 +318,6 @@ class TabBar(
         Canvas(out).drawRoundRect(0f, 0f, w.toFloat(), h.toFloat(), h / 2f, h / 2f, paint)
         return out
     }
-
-    private fun similar(a: Int, b: Int): Boolean =
-        abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) <= TOLERANCE &&
-            abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) <= TOLERANCE &&
-            abs((a and 0xFF) - (b and 0xFF)) <= TOLERANCE
 
     private fun move(current: BarView, rect: Rect) {
         val params = params ?: return
@@ -410,7 +399,7 @@ class TabBar(
             val look = look
             val base = look.ref.base
             val t = ((SystemClock.uptimeMillis() - startedAt) / SLIDE_MS.toFloat()).coerceIn(0f, 1f)
-            val eased = 1 - (1 - t) * (1 - t)
+            val eased = Layout.easeOut(t)
             canvas.save()
             // Mientras la barra cambia de tamaño, se estira la imagen guardada.
             canvas.scale(width / base.width.toFloat(), height / base.height.toFloat())

@@ -123,7 +123,11 @@ object Rules {
     }
 
     private fun isReelFromChat(root: AccessibilityNodeInfo): Boolean =
-        chatReelIds.all { root.visibleById(it).isNotEmpty() } && root.visibleById(SUGGESTED_TITLE).isEmpty()
+        isReelFromChat { root.visibleById(it).isNotEmpty() }
+
+    /** Si el reel en pantalla vino de un chat, según qué vistas de Instagram se ven. */
+    fun isReelFromChat(isVisible: (String) -> Boolean): Boolean =
+        chatReelIds.all(isVisible) && !isVisible(SUGGESTED_TITLE)
 
     /** La barra de abajo con sus pestañas, si están todas en una misma fila. */
     private fun bar(root: AccessibilityNodeInfo, density: Float, night: Boolean): Bar? {
