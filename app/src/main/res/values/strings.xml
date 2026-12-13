@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sin Reels</string>
+    <string name="service_description">Solo actúa en Instagram: saca la pestaña de Reels de la barra de abajo y hace que la lupa abra directo el buscador. Si igual se abre un Reel, vuelve atrás. Para redibujar la barra sin Reels toma una imagen de la pantalla de Instagram, que no se guarda. No tiene acceso a internet: lo que ve en pantalla no sale del teléfono.</string>
+</resources>
