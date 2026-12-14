@@ -50,6 +50,9 @@ object Rules {
 
     private val tabs = listOf("feed_tab", "clips_tab", "direct_tab", "search_tab", "profile_tab")
 
+    /** Hasta cuántas vistas de una hoja abierta se revisan. */
+    private const val MAX_SHEET_NODES = 300
+
     /** Si la última pantalla de Instagram fue la de escribir una búsqueda. */
     private var wasTyping = false
 
@@ -79,9 +82,13 @@ object Rules {
 
         // Pestaña de Reels de la barra flotante de abajo.
         if (options.hideReelsTab) {
-            root.visibleById(REELS_TAB).firstOrNull()?.let {
-                result.covers += Cover(REELS_TAB_COVER, it.screenRect(), p.bar)
-                result.bar = bar(root, density, night)
+            val nodes = tabs.mapNotNull { id -> root.visibleById(id).firstOrNull()?.let { id to it } }
+            val clips = nodes.firstOrNull { it.first == REELS_TAB }?.second
+            if (clips != null) {
+                val covered = behindSheet(root, nodes.map { it.second })
+                // Encima de una hoja de Instagram no se pinta nada.
+                if (!covered) result.covers += Cover(REELS_TAB_COVER, clips.screenRect(), p.bar)
+                result.bar = bar(nodes, density, night, covered)
             }
         }
         if (!options.searchOpensSearchBox) return result
@@ -130,12 +137,10 @@ object Rules {
         chatReelIds.all(isVisible) && !isVisible(SUGGESTED_TITLE)
 
     /** La barra de abajo con sus pestañas, si están todas en una misma fila. */
-    private fun bar(root: AccessibilityNodeInfo, density: Float, night: Boolean): Bar? {
-        val found = tabs.mapNotNull { id ->
-            root.visibleById(id).firstOrNull()?.let { node ->
-                val rect = node.screenRect()
-                Tab(id, rect, node.isSelected, node.look(rect))
-            }
+    private fun bar(nodes: List<Pair<String, AccessibilityNodeInfo>>, density: Float, night: Boolean, covered: Boolean): Bar? {
+        val found = nodes.map { (id, node) ->
+            val rect = node.screenRect()
+            Tab(id, rect, node.isSelected, node.look(rect))
         }.sortedBy { it.rect.left }
         if (found.size < 3 || found.none { it.id == REELS_TAB } ||
             found.any { it.rect.top != found[0].rect.top || it.rect.bottom != found[0].rect.bottom }
@@ -143,7 +148,42 @@ object Rules {
             DebugTools.log("barra no reconocida: ${found.map { it.id.removeSuffix("_tab") + it.rect.toShortString() }}")
             return null
         }
-        return Bar(pill(found.map { it.rect }, density), found, REELS_TAB, night)
+        return Bar(pill(found.map { it.rect }, density), found, REELS_TAB, night, covered)
+    }
+
+    /**
+     * Si una hoja de Instagram, como "In this photo", los comentarios o compartir, está encima de
+     * la barra. Con una hoja abierta, Instagram esconde para accesibilidad todo lo que queda detrás:
+     * los botones de la barra igual aparecen al buscarlos por nombre, pero marcados como escondidos,
+     * y en el árbol queda solo la hoja. Al cerrarse, la hoja desaparece un momento antes de que
+     * Instagram vuelva a mostrar la barra: desde ahí la barra ya cuenta como destapada.
+     */
+    private fun behindSheet(root: AccessibilityNodeInfo, tabNodes: List<AccessibilityNodeInfo>): Boolean {
+        val covered = behindSheet(tabNodes.map { !it.isImportantForAccessibility }) {
+            hasVisibleLeaf(root, intArrayOf(MAX_SHEET_NODES))
+        }
+        if (covered) DebugTools.log("barra detrás de una hoja")
+        return covered
+    }
+
+    /**
+     * La regla de [behindSheet], sin nada de Android para poder probarla: la barra está tapada si
+     * Instagram esconde todos sus botones y en pantalla queda algo de la hoja.
+     */
+    fun behindSheet(tabsHidden: List<Boolean>, sheetShowsSomething: () -> Boolean): Boolean =
+        tabsHidden.isNotEmpty() && tabsHidden.all { it } && sheetShowsSomething()
+
+    /** Si se ve algo que no sea solo un contenedor vacío. */
+    private fun hasVisibleLeaf(node: AccessibilityNodeInfo, budget: IntArray): Boolean {
+        // Si hay demasiado para revisar, mejor suponer que sí.
+        if (budget[0]-- <= 0) return true
+        if (!node.isVisibleToUser) return false
+        if (node.childCount == 0) return true
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (hasVisibleLeaf(child, budget)) return true
+        }
+        return false
     }
 
     /** Lo que muestra el ícono de una pestaña, por ejemplo un aviso nuevo o la foto de perfil. */

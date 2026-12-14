@@ -13,7 +13,9 @@ import android.view.accessibility.AccessibilityWindowInfo
 /**
  * Solo en la versión de prueba. Con
  * adb shell am broadcast -a io.github.felipepoliszuk.noreels.DUMP -p io.github.felipepoliszuk.noreels
- * escribe en logcat (etiqueta noReelsDump) cómo está armada la pantalla, tal como la ve el servicio.
+ * escribe en logcat (etiqueta noReelsDump) cómo está armada la pantalla, incluidas las vistas que no
+ * muestran nada. Con --ez servicio true muestra solo lo que ve el servicio cuando trabaja.
+ * Cada vista lleva su orden de dibujo entre sus hermanas (o=) y una u si no muestra nada por sí sola.
  */
 object DebugTools {
     private const val ACTION = "io.github.felipepoliszuk.noreels.DUMP"
@@ -23,7 +25,8 @@ object DebugTools {
 
     fun attach(service: AccessibilityService) {
         val r = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = dump(service)
+            override fun onReceive(context: Context, intent: Intent) =
+                dump(service, all = !intent.getBooleanExtra("servicio", false))
         }
         service.registerReceiver(r, IntentFilter(ACTION), Context.RECEIVER_EXPORTED)
         receiver = r
@@ -41,11 +44,23 @@ object DebugTools {
         owner = null
     }
 
-    private fun dump(service: AccessibilityService) {
-        // Incluir también las vistas que la app marca como poco importantes para accesibilidad.
-        service.serviceInfo = service.serviceInfo.apply {
-            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+    private fun dump(service: AccessibilityService, all: Boolean) {
+        // Incluir también las vistas que la app marca como poco importantes para accesibilidad,
+        // solo mientras dura el volcado: el servicio trabaja sin ellas.
+        val flags = service.serviceInfo.flags
+        if (all) {
+            service.serviceInfo = service.serviceInfo.apply {
+                this.flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+            }
         }
+        try {
+            dumpWindows(service)
+        } finally {
+            if (all) service.serviceInfo = service.serviceInfo.apply { this.flags = flags }
+        }
+    }
+
+    private fun dumpWindows(service: AccessibilityService) {
         Log.i(TAG, "BEGIN")
         for (window in service.windows) {
             val bounds = Rect().also { window.getBoundsInScreen(it) }
@@ -66,11 +81,12 @@ object DebugTools {
             if (n.isFocused) append('F')
             if (n.isScrollable) append('R')
             if (!n.isVisibleToUser) append('h')
+            if (!n.isImportantForAccessibility) append('u')
         }
         val id = n.viewIdResourceName?.substringAfter(":id/") ?: ""
         val text = n.text?.toString()?.take(60)?.replace('\n', ' ') ?: ""
         val desc = n.contentDescription?.toString()?.take(80)?.replace('\n', ' ') ?: ""
-        Log.i(TAG, "${" ".repeat(minOf(depth, 30))}${n.className?.toString()?.substringAfterLast('.')} id=$id t='$text' d='$desc' $flags ${r.toShortString()}")
+        Log.i(TAG, "${" ".repeat(minOf(depth, 30))}${n.className?.toString()?.substringAfterLast('.')} id=$id t='$text' d='$desc' $flags o=${n.drawingOrder} ${r.toShortString()}")
         for (i in 0 until n.childCount) n.getChild(i)?.let { node(it, depth + 1, count) }
     }
 }
