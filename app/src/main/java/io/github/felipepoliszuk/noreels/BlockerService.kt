@@ -16,9 +16,11 @@ class BlockerService : AccessibilityService() {
     private var tabBar: TabBar? = null
     private lateinit var prefs: Prefs
     private var scanPending = false
+    private var lastScanAt = 0L
     private var lastActionAt = 0L
     private val scanTask = Runnable {
         scanPending = false
+        lastScanAt = SystemClock.uptimeMillis()
         scan()
     }
 
@@ -37,15 +39,22 @@ class BlockerService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> requestScan(0)
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (fromInstagram) requestScan(CONTENT_DELAY_MS)
+            // Con una hoja encima de la barra se mira enseguida, para volver a dibujarla apenas se va.
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ->
+                if (fromInstagram) requestScan(if (tabBar?.isCovered == true) 0 else CONTENT_DELAY_MS)
         }
     }
 
+    /**
+     * Pide mirar la pantalla. Un cambio después de un rato quieto se mira enseguida; mientras
+     * siguen llegando cambios, se mira como mucho una vez cada [delayMs].
+     */
     private fun requestScan(delayMs: Long) {
         if (scanPending && delayMs > 0) return
         handler.removeCallbacks(scanTask)
         scanPending = true
-        handler.postDelayed(scanTask, delayMs)
+        val wait = (lastScanAt + delayMs - SystemClock.uptimeMillis()).coerceIn(0, delayMs)
+        handler.postDelayed(scanTask, wait)
     }
 
     private fun scan() {

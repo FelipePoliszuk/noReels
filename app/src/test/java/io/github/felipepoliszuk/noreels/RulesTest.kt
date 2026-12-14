@@ -23,4 +23,25 @@ class RulesTest {
         val visible = chatReel + "suggested_title"
         assertFalse(Rules.isReelFromChat { it in visible })
     }
+
+    // Las cinco pestañas de la barra: si Instagram las esconde o no.
+    private val allHidden = List(5) { true }
+
+    @Test
+    fun conUnaHojaAbiertaLaBarraEstaTapada() {
+        assertTrue(Rules.behindSheet(allHidden) { true })
+    }
+
+    @Test
+    fun alCerrarseLaHojaLaBarraVuelveAntesDeQueInstagramLaMuestre() {
+        assertFalse(Rules.behindSheet(allHidden) { false })
+    }
+
+    @Test
+    fun conLaBarraALaVistaNoHaceFaltaMirarLaHoja() {
+        var looked = false
+        assertFalse(Rules.behindSheet(List(5) { false }) { looked = true; true })
+        assertFalse(Rules.behindSheet(listOf(true, false, true, true, true)) { looked = true; true })
+        assertFalse(looked)
+    }
 }

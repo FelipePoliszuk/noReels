@@ -28,8 +28,11 @@ data class Tab(val id: String, val rect: Rect, val selected: Boolean, val look: 
     val key: String get() = "$id|$selected|$look"
 }
 
-/** La barra flotante de abajo de Instagram: su contorno y sus pestañas, de izquierda a derecha. */
-data class Bar(val pill: Rect, val tabs: List<Tab>, val hidden: String, val night: Boolean) {
+/**
+ * La barra flotante de abajo de Instagram: su contorno y sus pestañas, de izquierda a derecha.
+ * [covered] dice si una hoja de Instagram, como los comentarios, está encima de la barra.
+ */
+data class Bar(val pill: Rect, val tabs: List<Tab>, val hidden: String, val night: Boolean, val covered: Boolean = false) {
     /** Las pestañas que quedan a la vista. */
     val shown: List<Tab> get() = tabs.filter { it.id != hidden }
 
@@ -62,6 +65,9 @@ data class Bar(val pill: Rect, val tabs: List<Tab>, val hidden: String, val nigh
  * Al abrir Instagram la barra entra con un zoom que no se puede seguir de cerca: mientras tanto
  * queda el hueco, y cuando la barra se queda quieta los íconos se deslizan a su lugar.
  * Los toques pasan a los botones reales de Instagram.
+ *
+ * Cuando Instagram abre una hoja encima de la barra, como los comentarios, no se dibuja nada y
+ * no se sacan imágenes: saldría la hoja en vez de los íconos.
  */
 class TabBar(
     private val service: AccessibilityService,
@@ -97,10 +103,22 @@ class TabBar(
     private var shooting = false
     private var again = false
 
+    /** Para qué estado de la barra ya se pidieron imágenes. */
+    private var wantedState: List<Any>? = null
+
+    /** Cuántas veces se abrió una hoja encima de la barra: una imagen sacada antes de una de esas no sirve. */
+    private var coverings = 0
+
+    /** Si los íconos ya se deslizaron desde que se abrió Instagram: la barra vuelve sin animación. */
+    private var appeared = false
+
     /** Las imágenes de una sola ventana existen desde Android 14. Antes queda el hueco. */
     private val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     val isShowing: Boolean get() = view != null
+
+    /** Instagram tiene una hoja abierta encima de la barra. */
+    val isCovered: Boolean get() = bar?.covered == true
 
     /** La barra todavía se está acomodando: hay que volver a mirar en un momento. */
     var needsFollow = false
@@ -119,10 +137,23 @@ class TabBar(
         this.bar = bar
         windowId = window.id
         window.getBoundsInScreen(windowRect)
-        if (bar.state() != previous?.state()) scheduleShots(now)
+        if (bar.covered) {
+            // Con una hoja encima, una imagen mostraría la hoja en vez de los íconos. Al cerrarse se vuelve a mirar.
+            if (previous?.covered != true) coverings++
+            handler.removeCallbacksAndMessages(shotToken)
+            wantedState = null
+        } else if (bar.state() != wantedState) {
+            scheduleShots(now, if (previous?.covered == true) UNCOVERED_MS else 0)
+            wantedState = bar.state()
+        }
 
         // Hasta la primera imagen buena queda el hueco.
         val ref = ref?.takeIf { it.bar.night == bar.night } ?: run {
+            hide()
+            return false
+        }
+        // Con una hoja encima no se dibuja nada, así se ve la hoja y los toques le llegan.
+        if (bar.covered) {
             hide()
             return false
         }
@@ -134,7 +165,8 @@ class TabBar(
                 needsFollow = true
                 return false
             }
-            add(look(ref, bar), bar.pill)
+            add(look(ref, bar), bar, slide = !appeared)
+            appeared = true
         } else {
             current.setLook(look(ref, bar))
             move(current, bar.pill)
@@ -144,6 +176,8 @@ class TabBar(
 
     fun clear() {
         bar = null
+        wantedState = null
+        appeared = false
         handler.removeCallbacksAndMessages(shotToken)
         hide()
     }
@@ -181,21 +215,22 @@ class TabBar(
     /**
      * Las imágenes se sacan cuando la barra deja de cambiar, y otra vez un poco después por si el
      * ícono elegido todavía estaba en su animación. Al abrir Instagram se saca otra más tarde,
-     * por si recién entonces carga la foto de perfil.
+     * por si recién entonces carga la foto de perfil. Con [extra] se espera además a que termine
+     * de irse la hoja que estaba encima de la barra.
      */
-    private fun scheduleShots(now: Long) {
+    private fun scheduleShots(now: Long, extra: Long) {
         handler.removeCallbacksAndMessages(shotToken)
-        handler.postDelayed(shoot, shotToken, STABLE_MS)
-        handler.postDelayed(shoot, shotToken, STABLE_MS + SETTLE_MS)
+        handler.postDelayed(shoot, shotToken, extra + STABLE_MS)
+        handler.postDelayed(shoot, shotToken, extra + STABLE_MS + SETTLE_MS)
         val late = openedAt + OPEN_LATE_MS - now
-        if (late > STABLE_MS + SETTLE_MS + MIN_SHOT_INTERVAL_MS) handler.postDelayed(shoot, shotToken, late)
+        if (late > extra + STABLE_MS + SETTLE_MS + MIN_SHOT_INTERVAL_MS) handler.postDelayed(shoot, shotToken, late)
     }
 
     private val shoot = object : Runnable {
         override fun run() {
             val wait = lastShotAt + MIN_SHOT_INTERVAL_MS - SystemClock.uptimeMillis()
             when {
-                bar == null -> Unit
+                bar == null || bar?.covered == true -> Unit
                 shooting -> again = true
                 wait > 0 -> handler.postDelayed(this, shotToken, wait)
                 else -> takeShot()
@@ -207,33 +242,46 @@ class TabBar(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         val bar = bar ?: return
         val window = Rect(windowRect)
+        val coverings = coverings
         shooting = true
         lastShotAt = SystemClock.uptimeMillis()
         service.takeScreenshotOfWindow(windowId, worker, object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                 val learned = runCatching { learn(result, bar, window) }.getOrNull()
-                handler.post { finished(bar, learned) }
+                handler.post { finished(bar, learned, coverings) }
             }
 
             override fun onFailure(errorCode: Int) {
                 DebugTools.log("imagen rechazada: $errorCode")
-                handler.post { finished(bar, null) }
+                handler.post { finished(bar, null, coverings) }
             }
         })
     }
 
     private class Learned(val base: Bitmap, val crops: Map<String, Bitmap>)
 
-    private fun finished(shotBar: Bar, learned: Learned?) {
+    private fun finished(shotBar: Bar, learned: Learned?, shotCoverings: Int) {
         shooting = false
+        if (learned == null) {
+            failures++
+            if (failures < MAX_FAILURES) handler.postDelayed(shoot, shotToken, RETRY_MS)
+        } else {
+            // Una hoja puede aparecer en pantalla un instante antes de que se sepa que está ahí:
+            // la imagen se usa recién si un momento después sigue sin haber una hoja encima de la barra.
+            handler.postDelayed({ accept(shotBar, learned, shotCoverings) }, shotToken, CONFIRM_MS)
+        }
+        if (again) {
+            again = false
+            handler.post(shoot)
+        }
+    }
+
+    private fun accept(shotBar: Bar, learned: Learned, shotCoverings: Int) {
         val bar = bar
         when {
-            learned == null -> {
-                failures++
-                if (failures < MAX_FAILURES) handler.postDelayed(shoot, shotToken, RETRY_MS)
-            }
             // Si la barra cambió mientras tanto, ya hay otra imagen en camino.
             bar == null || bar.state() != shotBar.state() -> DebugTools.log("imagen vieja, descartada")
+            bar.covered || coverings != shotCoverings -> DebugTools.log("imagen con una hoja encima de la barra, descartada")
             else -> {
                 failures = 0
                 val current = ref
@@ -254,10 +302,6 @@ class TabBar(
                 DebugTools.log("imagen buena: ${shotBar.tabs.filter { it.selected }.map { it.id }}")
                 onReady()
             }
-        }
-        if (again) {
-            again = false
-            handler.post(shoot)
         }
     }
 
@@ -329,8 +373,9 @@ class TabBar(
         runCatching { windowManager.updateViewLayout(current, params) }
     }
 
-    private fun add(look: Look, rect: Rect) {
-        val newView = BarView(service, look)
+    private fun add(look: Look, bar: Bar, slide: Boolean) {
+        val rect = bar.pill
+        val newView = BarView(service, look, slide)
         val newParams = WindowManager.LayoutParams(
             rect.width(),
             rect.height(),
@@ -362,13 +407,14 @@ class TabBar(
     }
 
     /**
-     * Dibuja la barra. Al aparecer, los íconos arrancan donde los pone Instagram, con el hueco de
-     * Reels, y se deslizan hasta quedar repartidos parejos.
+     * Dibuja la barra. La primera vez que aparece, los íconos arrancan donde los pone Instagram,
+     * con el hueco de Reels, y se deslizan hasta quedar repartidos parejos. Cuando vuelve, por
+     * ejemplo al cerrarse una hoja, aparece directamente con los íconos en su lugar.
      */
     @SuppressLint("ViewConstructor")
-    private inner class BarView(context: Context, private var look: Look) : View(context) {
+    private inner class BarView(context: Context, private var look: Look, slide: Boolean) : View(context) {
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private val startedAt = SystemClock.uptimeMillis()
+        private val startedAt = if (slide) SystemClock.uptimeMillis() else 0L
 
         private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -422,5 +468,7 @@ class TabBar(
         const val MAX_CROPS = 40
         const val TOLERANCE = 8
         const val SLIDE_MS = 220L
+        const val CONFIRM_MS = 150L
+        const val UNCOVERED_MS = 500L
     }
 }

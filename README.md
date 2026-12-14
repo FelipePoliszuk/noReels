@@ -75,4 +75,6 @@ adb shell am broadcast -a io.github.felipepoliszuk.noreels.DUMP -p io.github.fel
 adb logcat -d -s noReelsDump:I -v raw
 ```
 
+El volcado incluye las vistas que no muestran nada. Para ver solo lo que ve el servicio cuando trabaja, agregá `--ez servicio true` al primer comando. Cada vista trae su orden de dibujo entre sus hermanas (`o=`), y una `u` si para Instagram no es importante: así aparecen, por ejemplo, los botones de la barra cuando hay una hoja abierta encima.
+
 Los nombres se cambian en `Rules.kt`.
