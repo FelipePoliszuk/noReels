@@ -1,5 +1,7 @@
 # noReels
 
+![La caverna de Platón: unos prisioneros miran sombras en la pared mientras otros suben hacia la luz del día](docs/caverna.webp)
+
 App de Android que saca los Reels de Instagram. Funciona como servicio de accesibilidad: lee lo que muestra Instagram y dibuja encima, sin modificar la app.
 
 ## Qué hace
